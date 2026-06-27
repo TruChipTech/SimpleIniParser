@@ -1,6 +1,59 @@
-CC ?= cc
-AR ?= ar
+# --- Toolchain / cross-compilation -------------------------------------------
+# Cross-compile by setting CROSS_COMPILE to your toolchain prefix, e.g.:
+#   make CROSS_COMPILE=arm-none-eabi-
+#   make CROSS_COMPILE=arm-linux-gnueabihf-
+# It is prepended to the default tool names. You can still override CC/AR
+# directly (e.g. CC=clang) to bypass the prefix entirely.
+CROSS_COMPILE ?=
+
+# Unconditional '=' so CROSS_COMPILE is honoured even when CC/AR are exported
+# in the environment. A command-line override (make CC=clang) still wins.
+CC = $(CROSS_COMPILE)gcc
+AR = $(CROSS_COMPILE)ar
+
+# User-tunable base flags.
 CFLAGS ?= -std=c99 -Wall -Wextra -Werror -I.
+
+# --- Build type --------------------------------------------------------------
+# DEBUG=1 produces an unoptimized build with debug info and assertions and
+# without symbol stripping (ideal under gdb/valgrind):
+#   make DEBUG=1
+#   make DEBUG=1 test
+DEBUG ?= 0
+
+# --- Optimization (performance & size) ---------------------------------------
+# OPT controls the optimization level:
+#   -Os  smallest code (default, best for embedded flash)
+#   -O2  faster code
+#   -O3  aggressive performance
+# Build with LTO=1 to enable link-time optimization (further size/speed gains).
+LTO ?= 0
+
+ifeq ($(DEBUG),1)
+OPT ?= -O0 -g3
+DEBUGFLAGS := -DDEBUG
+STRIP :=
+else
+OPT ?= -Os
+DEBUGFLAGS :=
+STRIP := -s
+endif
+
+ifeq ($(LTO),1)
+LTOFLAGS := -flto
+# gcc-ar understands LTO objects in the static archive.
+AR = $(CROSS_COMPILE)gcc-ar
+endif
+
+# -ffunction-sections/-fdata-sections + --gc-sections let the linker drop any
+# unused functions/data, so callers only pay for what they actually use.
+# These are always applied, even if CFLAGS is overridden on the command line.
+OPTFLAGS := $(OPT) $(LTOFLAGS) $(DEBUGFLAGS) -ffunction-sections -fdata-sections
+ALL_CFLAGS = $(CFLAGS) $(OPTFLAGS)
+
+# Garbage-collect unused sections; strip symbols unless this is a debug build.
+GCSECTIONS := -Wl,--gc-sections
+LDFLAGS ?= $(GCSECTIONS) $(STRIP)
 
 # Position-independent code is required for the shared library.
 PICFLAGS ?= -fPIC
@@ -24,16 +77,16 @@ all: $(STATIC_LIB) $(SHARED_LIB)
 
 # --- Libraries ---------------------------------------------------------------
 $(OBJ): $(SRC) $(HDR)
-	$(CC) $(CFLAGS) -c $(SRC) -o $@
+	$(CC) $(ALL_CFLAGS) -c $(SRC) -o $@
 
 $(PICOBJ): $(SRC) $(HDR)
-	$(CC) $(CFLAGS) $(PICFLAGS) -c $(SRC) -o $@
+	$(CC) $(ALL_CFLAGS) $(PICFLAGS) -c $(SRC) -o $@
 
 $(STATIC_LIB): $(OBJ)
 	$(AR) rcs $@ $(OBJ)
 
 $(SHARED_LIB): $(PICOBJ)
-	$(CC) -shared -o $@ $(PICOBJ)
+	$(CC) $(ALL_CFLAGS) -shared $(LDFLAGS) -o $@ $(PICOBJ)
 
 libs: $(STATIC_LIB) $(SHARED_LIB)
 
@@ -41,10 +94,10 @@ libs: $(STATIC_LIB) $(SHARED_LIB)
 # Linked against the static library to exercise the published interface.
 # These are NOT built by `make all`; use the targets below explicitly.
 tests/test_ini: tests/test_ini.c $(STATIC_LIB)
-	$(CC) $(CFLAGS) -o $@ tests/test_ini.c $(STATIC_LIB)
+	$(CC) $(ALL_CFLAGS) $(LDFLAGS) -o $@ tests/test_ini.c $(STATIC_LIB)
 
 tests/ini_demo: tests/ini_demo.c $(STATIC_LIB)
-	$(CC) $(CFLAGS) -o $@ tests/ini_demo.c $(STATIC_LIB)
+	$(CC) $(ALL_CFLAGS) $(LDFLAGS) -o $@ tests/ini_demo.c $(STATIC_LIB)
 
 # Build the unit-test binary only.
 check-build: tests/test_ini

@@ -52,6 +52,61 @@ make test       # build + run unit tests, then run the demo
 make clean      # remove all build artifacts
 ```
 
+### Cross-compiling
+
+Set `CROSS_COMPILE` to your toolchain prefix (it is prepended to `gcc`/`ar`):
+
+```sh
+make CROSS_COMPILE=arm-none-eabi-          # bare-metal ARM
+make CROSS_COMPILE=arm-linux-gnueabihf-    # ARM Linux
+make CROSS_COMPILE=riscv64-unknown-elf-    # RISC-V
+make CC=clang                              # or override the compiler directly
+```
+
+For a bare-metal target, add your MCU flags, e.g.:
+
+```sh
+make CROSS_COMPILE=arm-none-eabi- \
+     CFLAGS="-std=c99 -Wall -Wextra -Werror -ffreestanding -mcpu=cortex-m4 -mthumb -I." \
+     LTO=1
+```
+
+On bare metal link the **static** library (`libsimpleini.a`); the shared
+`.so` is generally only meaningful on a hosted OS.
+
+### Optimization (performance & size)
+
+| Option | Default | Effect |
+|---|---|---|
+| `OPT=-Os` | `-Os` | Smallest code (best for flash). |
+| `OPT=-O2` / `-O3` | — | Tuned for speed. |
+| `LTO=1` | `0` | Link-time optimization (further size/speed gains). |
+
+Dead-code elimination (`-ffunction-sections -fdata-sections` +
+`--gc-sections`) and symbol stripping (`-s`) are applied automatically, so a
+caller only links the functions it actually uses. These stay in effect even if
+you override `CFLAGS`.
+
+```sh
+make OPT=-O2                                       # speed
+make CROSS_COMPILE=arm-none-eabi- OPT=-Os LTO=1   # embedded + smallest
+```
+
+### Debug build
+
+`DEBUG=1` builds with `-O0 -g3 -DDEBUG` and keeps symbols (no stripping),
+ready for gdb/valgrind:
+
+```sh
+make DEBUG=1            # libraries with debug info
+make DEBUG=1 test      # debug build + run tests
+make DEBUG=1 apps      # debuggable test/demo binaries
+```
+
+It composes with the other options, e.g.
+`make DEBUG=1 CROSS_COMPILE=arm-none-eabi-`. The default (no `DEBUG`) is the
+optimized, stripped release build.
+
 ### Install / link
 
 ```sh

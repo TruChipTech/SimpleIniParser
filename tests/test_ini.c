@@ -4,7 +4,7 @@
  * Author: Anand
  * Company: truchipinfo@gmail.com
  * Date: 2026-06-27
- * Version: V1.0.0
+ * Version: V1.0.1
  *
  * Unit tests for the in-memory INI store: load, typed getters, modify, add,
  * remove and error handling.

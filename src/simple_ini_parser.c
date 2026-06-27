@@ -4,7 +4,7 @@
  * Author: Anand
  * Company: truchipinfo@gmail.com
  * Date: 2026-06-27
- * Version: V1.0.0
+ * Version: V1.0.1
  *
  * Implementation of a tiny, allocation-free in-memory INI store for embedded
  * systems: load INI text, read values back as typed data, and modify/add
@@ -231,16 +231,17 @@ static void ini_clean_value(char *value) {
 /* ----------------------------------------------------------------------- *
  * Entry lookup.
  * ----------------------------------------------------------------------- */
-static ini_entry *ini_find(const ini_doc *doc, const char *section,
-                           const char *key) {
+/** @brief Find an entry index, or -1 if absent (avoids const casts). */
+static long ini_find(const ini_doc *doc, const char *section,
+                     const char *key) {
     size_t i;
     for (i = 0; i < doc->count; ++i) {
         const ini_entry *e = &doc->entries[i];
         if (ini_eq(e->section, section) && ini_eq(e->key, key)) {
-            return (ini_entry *)e;
+            return (long)i;
         }
     }
-    return NULL;
+    return -1;
 }
 
 /* ----------------------------------------------------------------------- *
@@ -334,39 +335,41 @@ ini_status ini_load(ini_doc *doc, const char *data, size_t size) {
  * Getters.
  * ----------------------------------------------------------------------- */
 int ini_has(const ini_doc *doc, const char *section, const char *key) {
-    return ini_find(doc, section, key) != NULL;
+    return ini_find(doc, section, key) >= 0;
 }
 
 const char *ini_get_string(const ini_doc *doc, const char *section,
                            const char *key, const char *fallback) {
-    ini_entry *e = ini_find(doc, section, key);
-    return e ? e->value : fallback;
+    long i = ini_find(doc, section, key);
+    return i >= 0 ? doc->entries[i].value : fallback;
 }
 
 long ini_get_int(const ini_doc *doc, const char *section,
                  const char *key, long fallback) {
-    ini_entry *e = ini_find(doc, section, key);
-    return e ? ini_to_long(e->value, fallback) : fallback;
+    long i = ini_find(doc, section, key);
+    return i >= 0 ? ini_to_long(doc->entries[i].value, fallback) : fallback;
 }
 
 double ini_get_double(const ini_doc *doc, const char *section,
                       const char *key, double fallback) {
-    ini_entry *e = ini_find(doc, section, key);
-    return e ? ini_to_double(e->value, fallback) : fallback;
+    long i = ini_find(doc, section, key);
+    return i >= 0 ? ini_to_double(doc->entries[i].value, fallback) : fallback;
 }
 
 int ini_get_bool(const ini_doc *doc, const char *section,
                  const char *key, int fallback) {
-    ini_entry *e = ini_find(doc, section, key);
-    if (e == NULL) {
+    long i = ini_find(doc, section, key);
+    const char *v;
+    if (i < 0) {
         return fallback;
     }
-    if (ini_ieq(e->value, "true") || ini_ieq(e->value, "yes") ||
-        ini_ieq(e->value, "on") || ini_eq(e->value, "1")) {
+    v = doc->entries[i].value;
+    if (ini_ieq(v, "true") || ini_ieq(v, "yes") ||
+        ini_ieq(v, "on") || ini_eq(v, "1")) {
         return 1;
     }
-    if (ini_ieq(e->value, "false") || ini_ieq(e->value, "no") ||
-        ini_ieq(e->value, "off") || ini_eq(e->value, "0")) {
+    if (ini_ieq(v, "false") || ini_ieq(v, "no") ||
+        ini_ieq(v, "off") || ini_eq(v, "0")) {
         return 0;
     }
     return fallback;
@@ -377,9 +380,10 @@ int ini_get_bool(const ini_doc *doc, const char *section,
  * ----------------------------------------------------------------------- */
 ini_status ini_set(ini_doc *doc, const char *section,
                    const char *key, const char *value) {
-    ini_entry *e = ini_find(doc, section, key);
+    long i = ini_find(doc, section, key);
+    ini_entry *e;
 
-    if (e == NULL) {
+    if (i < 0) {
         if (doc->count >= INI_MAX_ENTRIES) {
             return INI_ERR_FULL;
         }
@@ -395,7 +399,7 @@ ini_status ini_set(ini_doc *doc, const char *section,
         return INI_OK;
     }
 
-    if (ini_copy(e->value, value, INI_MAX_VALUE) != 0) {
+    if (ini_copy(doc->entries[i].value, value, INI_MAX_VALUE) != 0) {
         return INI_ERR_TOO_LONG;
     }
     return INI_OK;
@@ -414,12 +418,12 @@ ini_status ini_set_bool(ini_doc *doc, const char *section,
 }
 
 ini_status ini_remove(ini_doc *doc, const char *section, const char *key) {
-    ini_entry *e = ini_find(doc, section, key);
+    long found = ini_find(doc, section, key);
     size_t idx;
-    if (e == NULL) {
+    if (found < 0) {
         return INI_ERR_NOT_FOUND;
     }
-    idx = (size_t)(e - doc->entries);
+    idx = (size_t)found;
     for (; idx + 1 < doc->count; ++idx) {
         doc->entries[idx] = doc->entries[idx + 1];
     }

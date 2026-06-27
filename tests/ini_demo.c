@@ -4,7 +4,7 @@
  * Author: Anand
  * Company: truchipinfo@gmail.com
  * Date: 2026-06-27
- * Version: V1.0.0
+ * Version: V1.0.1
  *
  * Demo: load an INI file into memory, read a few typed values, then modify
  * and add entries.
