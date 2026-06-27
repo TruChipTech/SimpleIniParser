@@ -1,6 +1,13 @@
 /*
- * ini_demo - load an INI file into memory, read a few typed values,
- * then modify and add entries.
+ * ini_demo.c
+ *
+ * Author: Anand
+ * Company: truchipinfo@gmail.com
+ * Date: 2026-06-27
+ * Version: V1.0.0
+ *
+ * Demo: load an INI file into memory, read a few typed values, then modify
+ * and add entries.
  *
  *   make demo
  *   ./tests/ini_demo tests/fixtures/sample.ini

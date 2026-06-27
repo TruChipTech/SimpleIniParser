@@ -1,3 +1,15 @@
+/*
+ * test_ini.c
+ *
+ * Author: Anand
+ * Company: truchipinfo@gmail.com
+ * Date: 2026-06-27
+ * Version: V1.0.0
+ *
+ * Unit tests for the in-memory INI store: load, typed getters, modify, add,
+ * remove and error handling.
+ */
+
 #include "../src/simple_ini_parser.h"
 #include <assert.h>
 #include <stdio.h>

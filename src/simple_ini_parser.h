@@ -1,5 +1,21 @@
+/*
+ * simple_ini_parser.h
+ *
+ * Author: Anand
+ * Company: truchipinfo@gmail.com
+ * Date: 2026-06-27
+ * Version: V1.0.0
+ *
+ * Public API for a tiny, allocation-free in-memory INI store for embedded
+ * systems: load INI text, read values back as typed data, and modify/add
+ * entries.
+ */
+
 #ifndef SIMPLE_INI_PARSER_H
 #define SIMPLE_INI_PARSER_H
+
+/** @brief Library version string. */
+#define SIMPLE_INI_PARSER_VERSION "V1.0.0"
 
 /**
  * @file simple_ini_parser.h
